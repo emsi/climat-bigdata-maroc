@@ -1,0 +1,14 @@
+{
+    "default_tmax_p95": 35.0,
+    "rain_1h_mm": 20.0,
+    "rain_24h_mm": 50.0,
+    "stations": {
+        "TANGER": 32.0,
+        "TETOUAN": 33.0,
+        "AL_HOCEIMA": 32.0,
+        "CASABLANCA": 31.0,
+        "MARRAKECH": 40.0,
+        "OUJDA": 38.0,
+        "OUARZAZATE": 41.0
+    }
+}
