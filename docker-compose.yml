@@ -1,18 +1,118 @@
+# Plateforme du projet "analyse et prévision du climat".
+#   docker compose up -d                       -> HDFS + Spark (socle)
+#   docker compose --profile hive up -d        -> + metastore Hive
+#   docker compose --profile streaming up -d   -> + Kafka
+# HDFS et Spark utilisent des ports hôtes en 2xxxx pour éviter les conflits avec d'autres projets.
+name: climat-bigdata
+
 services:
-  kafka:
-    image: apache/kafka:3.9.0
-    container_name: climate-kafka
-    ports:
-      - "9092:9092"
+  namenode:
+    image: ${HADOOP_IMAGE:-apache/hadoop:3.4.1}
+    hostname: namenode
+    user: root
+    command:
+      - bash
+      - -c
+      - "[ -d /donnees/nn/current ] || hdfs namenode -format -nonInteractive; exec hdfs namenode"
+    environment: &hadoop-env
+      HADOOP_HEAPSIZE_MAX: 512m
+    ports: ["127.0.0.1:29870:9870"]
+    volumes:
+      - namenode:/donnees
+      - ./config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./config/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf 'http://localhost:9870/webhdfs/v1/?op=LISTSTATUS' > /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+
+  datanode:
+    image: ${HADOOP_IMAGE:-apache/hadoop:3.4.1}
+    hostname: datanode
+    user: root
+    command: ["hdfs", "datanode"]
+    environment: *hadoop-env
+    volumes:
+      - datanode:/donnees
+      - ./config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./config/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+    depends_on:
+      namenode: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9864/ > /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+
+  # Spark en mode local : un seul conteneur, adapté à un poste de 8 Go.
+  spark:
+    image: ${SPARK_IMAGE:-apache/spark:3.5.6-python3}
+    hostname: spark
+    user: root
+    working_dir: /projet
+    entrypoint: ["sleep", "infinity"]
+    init: true
     environment:
+      PATH: /opt/spark/bin:/opt/java/openjdk/bin:/usr/local/bin:/usr/bin:/bin
+      PYTHONPATH: /projet/src:/opt/spark/python:/opt/spark/python/lib/py4j-0.10.9.7-src.zip
+      PYTHONDONTWRITEBYTECODE: "1"
+      SPARK_COEURS: ${SPARK_COEURS:-2}
+      SPARK_MEMOIRE: ${SPARK_MEMOIRE:-1536m}
+    ports: ["127.0.0.1:24040:4040"]
+    volumes:
+      - .:/projet
+      - telechargements:/telechargements
+      - spark-travail:/travail
+    depends_on:
+      datanode: { condition: service_healthy }
+
+  hive-metastore:
+    image: ${HIVE_IMAGE:-apache/hive:3.1.3}
+    profiles: [hive]
+    hostname: hive-metastore
+    user: root
+    environment:
+      SERVICE_NAME: metastore
+      SERVICE_OPTS: >-
+        -Xmx512m
+        -Djavax.jdo.option.ConnectionURL=jdbc:derby:;databaseName=/metastore/db;create=true
+      # Le schéma n'est créé qu'au premier démarrage (voir docs/installation.md).
+      IS_RESUME: ${HIVE_REPRISE:-false}
+    volumes:
+      - metastore:/metastore
+      - ./config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/9083"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    depends_on:
+      datanode: { condition: service_healthy }
+
+  kafka:
+    image: ${KAFKA_IMAGE:-apache/kafka:3.9.1}
+    profiles: [streaming]
+    hostname: kafka
+    environment:
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
-      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      # kafka:9092 depuis les conteneurs, localhost:9092 depuis Windows.
+      KAFKA_LISTENERS: INTERNE://:9092,CONTROLLER://:9093,EXTERNE://:29092
+      KAFKA_ADVERTISED_LISTENERS: INTERNE://kafka:9092,EXTERNE://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNE:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNE:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNE
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
-      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    ports: ["127.0.0.1:9092:29092"]
+
+volumes:
+  namenode:
+  datanode:
+  telechargements:
+  spark-travail:
+  metastore:

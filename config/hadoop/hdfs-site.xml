@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<configuration>
+  <property><name>dfs.namenode.name.dir</name><value>/donnees/nn</value></property>
+  <property><name>dfs.datanode.data.dir</name><value>/donnees/dn</value></property>
+  <!-- Un seul datanode : une seule copie de chaque bloc. -->
+  <property><name>dfs.replication</name><value>1</value></property>
+  <!-- Environnement de développement local : pas de contrôle des droits. -->
+  <property><name>dfs.permissions.enabled</name><value>false</value></property>
+</configuration>

@@ -1,0 +1,19 @@
+{
+  "source_ghcn": "https://www.ncei.noaa.gov/pub/data/ghcn/daily",
+  "annees": "1990-2025",
+  "metadonnees": ["ghcnd-stations.txt", "ghcnd-inventory.txt", "readme.txt"],
+  "hdfs": "hdfs://namenode:9000",
+  "webhdfs": "http://namenode:9870",
+  "racine_hdfs": "/climat",
+  "partitionnement": {
+    "nb_groupes": 8,
+    "echantillon_stations": 200,
+    "essais": 5,
+    "station": "MOM00060230",
+    "annees_station": 30,
+    "mois": 7,
+    "region_nom": "Nord du Maroc (Tanger, Tétouan)",
+    "region_stations": ["MOE00147752", "MOM00060318"],
+    "saison_mois": [6, 7, 8]
+  }
+}

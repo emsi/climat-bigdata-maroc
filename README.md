@@ -9,3 +9,7 @@ Chaîne Big Data (batch + streaming) sur les données NOAA (GHCN-Daily, ISD) et 
 - \eature/analyse-hive\ — Maissae Alhlal (relecture : Imad)
 - \eature/prevision-ml\ — Imad Jrifa (relecture : Rania)
 - \eature/streaming-alertes\ — Sara Akrouh (relecture : Aya)
+
+## Documentation
+- [Démarrer son lot](docs/demarrage_equipe.md) : par où commencer, membre par membre
+- [Plateforme](docs/plateforme.md) : installation, HDFS, Spark, Hive, Kafka, tests

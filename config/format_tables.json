@@ -1,0 +1,34 @@
+{
+  "stations": {
+    "cle": ["station_id"],
+    "colonnes": {"station_id": "string", "nom": "string", "pays": "string", "region": "string", "latitude": "double", "longitude": "double", "altitude_m": "double"}
+  },
+  "releves": {
+    "cle": ["station_id", "date"],
+    "colonnes": {"station_id": "string", "date": "date", "tmax": "double", "tmin": "double", "prcp": "double", "vent_moyen": "double", "rafale": "double"}
+  },
+  "climat_saison": {
+    "cle": ["station_id", "annee", "saison"],
+    "colonnes": {"station_id": "string", "annee": "int", "saison": "string", "tmax_moy": "double", "tmin_moy": "double", "prcp_cumul": "double"}
+  },
+  "records": {
+    "cle": ["station_id", "type_record", "date"],
+    "colonnes": {"station_id": "string", "type_record": "string", "valeur": "double", "date": "date"}
+  },
+  "episodes": {
+    "cle": ["station_id", "type_episode", "date_debut"],
+    "colonnes": {"station_id": "string", "type_episode": "string", "date_debut": "date", "date_fin": "date", "intensite": "double"}
+  },
+  "seuils": {
+    "cle": ["station_id", "mois"],
+    "colonnes": {"station_id": "string", "mois": "int", "tmax_p95": "double"}
+  },
+  "previsions": {
+    "cle": ["station_id", "date_prevue", "modele"],
+    "colonnes": {"station_id": "string", "date_prevue": "date", "tmax_prevue": "double", "modele": "string"}
+  },
+  "alertes": {
+    "cle": ["station_id", "horodatage", "type_alerte"],
+    "colonnes": {"station_id": "string", "horodatage": "timestamp", "type_alerte": "string", "niveau": "string", "valeur": "double", "seuil": "double"}
+  }
+}
