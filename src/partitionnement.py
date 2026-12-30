@@ -11,7 +11,6 @@ serait refusé.
 import argparse
 import csv
 import json
-import re
 import statistics
 import sys
 import time
@@ -73,9 +72,19 @@ def preparer(spark, config, annees):
     # évite le tri de toutes les lignes que partitionBy imposerait.
     nom = "parquet_annee"
     spark.sql(f"DROP TABLE IF EXISTS {table(nom)}")
-    vider(spark, chemin(nom))
+    hadoop = spark.sparkContext._jvm.org.apache.hadoop.fs
+    fs = hadoop.FileSystem.get(spark.sparkContext._jsc.hadoopConfiguration())
+    racine = hadoop.Path(chemin(nom))
+    if fs.exists(racine):  # ne garder que les années demandées
+        for etat in fs.listStatus(racine):
+            if etat.getPath().getName() not in {f"annee={a}" for a in annees}:
+                vider(spark, etat.getPath().toString())
 
     def convertir(annee):
+        # Spark n'écrit _SUCCESS qu'à la fin : une année complète n'est pas refaite.
+        if fs.exists(hadoop.Path(f"{chemin(nom)}/annee={annee}/_SUCCESS")):
+            print(f"[présent] {nom} {annee}", flush=True)
+            return
         debut = time.time()
         (lire_csv(spark, config, [annee]).drop("annee")
          .write.mode("overwrite").parquet(f"{chemin(nom)}/annee={annee}"))
@@ -178,8 +187,9 @@ def compter_fichiers(df):
 
     fichiers = set()
     for lecture in lectures(df._jdf.queryExecution().sparkPlan()):
-        for partition in lecture.inputRDDs().head().filePartitions().mkString("\n").split("\n"):
-            fichiers.update(re.findall(r"path: (\S+?), range:", partition))
+        partitions = lecture.inputRDDs().head().filePartitions()
+        for i in range(partitions.size()):
+            fichiers.update(f.filePath().toString() for f in partitions.apply(i).files())
     return len(fichiers)
 
 
@@ -242,8 +252,12 @@ def mesurer(spark, config, annees, essais):
                 f"{config['racine_hdfs']}/brut/ghcn_daily/annees/{a}.csv.gz")) for a in annees]
             taille, nb = sum(e.getLen() for e in etats), len(etats)
         else:
-            resume = fs.getContentSummary(hadoop.Path(f"{config['racine_hdfs']}/banc/{nom}"))
-            taille, nb = resume.getLength(), resume.getFileCount()
+            taille = nb = 0
+            fichiers = fs.listFiles(hadoop.Path(f"{config['racine_hdfs']}/banc/{nom}"), True)
+            while fichiers.hasNext():
+                etat = fichiers.next()
+                if not etat.getPath().getName().startswith("_"):  # sans les marqueurs _SUCCESS
+                    taille, nb = taille + etat.getLen(), nb + 1
         stockage.append((libelle, round(taille / 1e6), nb))
     ecrire_resultats(config, annees, lignes, stockage, essais)
     return echecs
